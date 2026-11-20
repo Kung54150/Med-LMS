@@ -611,9 +611,11 @@ function Shift_saveGeneratedSchedule(monthStr, group, days) {
   let added = 0;
   (days || []).forEach(function (d) {
     (d.slots || []).forEach(function (s) {
-      if (!s.email) return;
+      // ช่อง CP ที่ว่างไม่ต้องเก็บ แต่ช่องเวรปกติที่ยังว่างต้องเก็บไว้ (email ว่าง) ไม่งั้นโหลดกลับมาแล้วช่องหายไป
+      // ทำให้จำนวนคนต่อวันน้อยกว่า Pattern และไม่มีเตือน "ช่องว่าง"
+      if (!s.email && s.isCP) return;
       keep.push([monthStr, d.date, d.weekday, group, s.slotIndex, s.start, s.end,
-        s.email, s.name || '', s.position || '', s.note || '', now]);
+        s.email || '', s.name || '', s.position || '', s.note || '', now]);
       added++;
     });
   });
@@ -645,9 +647,9 @@ function Shift_saveScheduleDay(monthStr, group, day) {
 
   const now = new Date();
   (day.slots || []).forEach(function (s) {
-    if (!s.email) return;
+    if (!s.email && s.isCP) return; // ช่องเวรปกติที่ว่างต้องเก็บไว้ด้วย (ดูหมายเหตุใน Shift_saveGeneratedSchedule)
     keep.push([monthStr, day.date, day.weekday, group, s.slotIndex, s.start, s.end,
-      s.email, s.name || '', s.position || '', s.note || '', now]);
+      s.email || '', s.name || '', s.position || '', s.note || '', now]);
   });
 
   Shift_rewriteScheduleSheet_(sh, header, keep);
