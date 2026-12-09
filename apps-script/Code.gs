@@ -18,15 +18,21 @@ const COURSES = [
     category: 'Job Training',
     type: 'article',
     publishAt: '2026-12-09 00:00',
-    embedPage: 'ekgplace',
-    embedNote: '<b>ขั้นตอน:</b> ① ทำแบบทดสอบติดสาย EKG ในกรอบด้านล่างโดยเลือก <b>โหมดสอบ</b> ให้ได้ตั้งแต่ 80% แล้วเซ็นชื่อ ② กลับมากดปุ่ม <b>"เริ่มทำแบบทดสอบ"</b> ด้านล่างสุดของหน้านี้เพื่อยืนยันและบันทึกว่าเรียนบทนี้แล้ว (ถ้าไม่กด ระบบจะไม่นับว่าเข้าเรียน)',
-    quiz: [
-      {
-        q: 'คุณทำแบบทดสอบติดสาย EKG 12 Lead ในโหมดสอบจนผ่านเกณฑ์ 80% แล้วใช่หรือไม่ (ระบบจะตรวจผลสอบจริงก่อนบันทึก)',
-        options: ['ผ่านแล้ว', 'ยังไม่ผ่าน/ยังไม่ได้ทำ'],
-        answer: 0
-      }
-    ]
+    // เนื้อหาบทนี้เป็นคำอธิบายสั้น ๆ — แบบจำลองจะเปิดหลังกดปุ่ม "เริ่มทำแบบทดสอบ" ด้านล่าง (ระบบจะบันทึกว่าเข้าเรียนบทนี้แล้ว)
+    quizEmbed: 'ekgplace',
+    content: `
+      <p>บทเรียนนี้ฝึกการติดสาย EKG 12 Lead ให้ถูกตำแหน่ง ทั้ง Chest lead (V1–V6) และ Limb lead (RA, LA, RL, LL) ด้วยแบบจำลองบนหน้าจอ</p>
+      <div style="background:#fff7ed;border-left:4px solid #f59e0b;padding:12px 14px;border-radius:8px;margin:14px 0">
+        <strong>ขั้นตอน</strong>
+        <ol style="margin:8px 0 0;padding-left:20px">
+          <li>กดปุ่ม <strong>"เริ่มทำแบบทดสอบ"</strong> ด้านล่าง ระบบจะเปิดแบบจำลองและบันทึกว่าคุณเข้าเรียนบทนี้แล้ว</li>
+          <li>เลือก <strong>โหมดสอบ</strong> แตะตำแหน่งที่ถูกต้องให้ครบ 10 จุด แล้วกดส่ง</li>
+          <li>ต้องได้คะแนนรวม <strong>ตั้งแต่ 80%</strong> จึงผ่าน จากนั้นเซ็นชื่อในหน้าผลคะแนนเพื่อใช้ในใบ OJT</li>
+        </ol>
+      </div>
+      <p style="font-size:13px;color:#6b7280">โหมดฝึกใช้ลองก่อนได้ไม่จำกัดครั้งและไม่บันทึกคะแนน ทั้งสองโหมดไม่มีไกด์ระหว่างทำ ดูเฉลยได้หลังส่งคำตอบ</p>
+    `,
+    quiz: []
   },
 
     {
@@ -2486,8 +2492,7 @@ function getCourses() {
 
     // บทเรียนที่ฝังเป็นหน้าเว็บย่อยแยกต่างหาก (เช่น เครื่องมือฝึกแบบโต้ตอบ) ใช้ embedPage แทน content ตรงๆ
     const embeddedContent = c.embedPage
-      ? (c.embedNote ? '<div style="background:#fff7ed;border-left:4px solid #f59e0b;padding:10px 12px;border-radius:8px;margin:0 0 12px;font-size:13.5px;line-height:1.6">' + c.embedNote + '</div>' : '') +
-        '<iframe class="embed-page" src="' + baseUrl + '?page=' + c.embedPage + '" style="width:100%;height:820px;border:none;border-radius:10px;" title="' + c.title + '"></iframe>' +
+      ? '<iframe src="' + baseUrl + '?page=' + c.embedPage + '" style="width:100%;height:820px;border:none;border-radius:10px;" title="' + c.title + '"></iframe>' +
         '<p style="margin-top:10px;font-size:12.5px;"><a href="' + baseUrl + '?page=' + c.embedPage + '" target="_blank" rel="noopener">เปิดแบบเต็มหน้าจอในแท็บใหม่ ↗</a></p>'
       : (c.content || null);
 
@@ -2500,6 +2505,7 @@ function getCourses() {
       type: c.type,
       // ไม่ส่งเนื้อหา/คำถามไปเลยถ้ายังไม่เผยแพร่และไม่ใช่แอดมิน กันดักอ่านผ่าน dev tools ล่วงหน้า
       content: locked ? null : embeddedContent,
+      quizEmbedUrl: (!locked && c.quizEmbed) ? baseUrl + '?page=' + c.quizEmbed : null,
       videoUrl: locked ? null : (c.videoUrl || null),
       // (c.quiz || []) กันพังกรณีบทเรียนไม่มีแบบทดสอบเลย
       questions: locked ? [] : (c.quiz || []).map(q => ({ q: q.q, options: q.options })),
@@ -2561,10 +2567,6 @@ function submitQuiz(courseId, answersIndexArray) {
   }
   if (!contentDone) {
     throw new Error('กรุณาอ่านเนื้อหา/ดูคลิปให้ครบเงื่อนไขก่อนทำแบบทดสอบ');
-  }
-  // บท c16 (ติดสาย EKG 12 Lead): ต้องสอบผ่านในแบบจำลองก่อน จึงยืนยันบทเรียนได้
-  if (course.id === 'c16' && !ekgPlacementPassed_(user.email)) {
-    throw new Error('ยังไม่พบผลสอบผ่านจากแบบจำลองติดสาย EKG ในหน้านี้ กรุณาทำแบบทดสอบในโหมดสอบให้ได้ตั้งแต่ 80% ก่อน แล้วกดยืนยันอีกครั้ง');
   }
 
   let correctCount = 0;
