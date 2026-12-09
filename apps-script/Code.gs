@@ -18,14 +18,21 @@ const COURSES = [
     category: 'Job Training',
     type: 'article',
     publishAt: '2026-12-09 00:00',
-    embedPage: 'ekgplace',
-    quiz: [
-      {
-        q: 'คุณได้ทำแบบทดสอบการติดสาย EKG 12 Lead ในโหมดสอบ และได้คะแนนผ่านเกณฑ์ 80% แล้วหรือไม่',
-        options: ['ผ่านแล้ว', 'ยังไม่ผ่าน/ยังไม่ได้ทำ'],
-        answer: 0
-      }
-    ]
+    // เนื้อหาบทนี้เป็นคำอธิบายสั้น ๆ — แบบจำลองจะเปิดหลังกดปุ่ม "เริ่มทำแบบทดสอบ" ด้านล่าง (ระบบจะบันทึกว่าเข้าเรียนบทนี้แล้ว)
+    quizEmbed: 'ekgplace',
+    content: `
+      <p>บทเรียนนี้ฝึกการติดสาย EKG 12 Lead ให้ถูกตำแหน่ง ทั้ง Chest lead (V1–V6) และ Limb lead (RA, LA, RL, LL) ด้วยแบบจำลองบนหน้าจอ</p>
+      <div style="background:#fff7ed;border-left:4px solid #f59e0b;padding:12px 14px;border-radius:8px;margin:14px 0">
+        <strong>ขั้นตอน</strong>
+        <ol style="margin:8px 0 0;padding-left:20px">
+          <li>กดปุ่ม <strong>"เริ่มทำแบบทดสอบ"</strong> ด้านล่าง ระบบจะเปิดแบบจำลองและบันทึกว่าคุณเข้าเรียนบทนี้แล้ว</li>
+          <li>เลือก <strong>โหมดสอบ</strong> แตะตำแหน่งที่ถูกต้องให้ครบ 10 จุด แล้วกดส่ง</li>
+          <li>ต้องได้คะแนนรวม <strong>ตั้งแต่ 80%</strong> จึงผ่าน จากนั้นเซ็นชื่อในหน้าผลคะแนนเพื่อใช้ในใบ OJT</li>
+        </ol>
+      </div>
+      <p style="font-size:13px;color:#6b7280">โหมดฝึกใช้ลองก่อนได้ไม่จำกัดครั้งและไม่บันทึกคะแนน ทั้งสองโหมดไม่มีไกด์ระหว่างทำ ดูเฉลยได้หลังส่งคำตอบ</p>
+    `,
+    quiz: []
   },
 
     {
@@ -2498,6 +2505,7 @@ function getCourses() {
       type: c.type,
       // ไม่ส่งเนื้อหา/คำถามไปเลยถ้ายังไม่เผยแพร่และไม่ใช่แอดมิน กันดักอ่านผ่าน dev tools ล่วงหน้า
       content: locked ? null : embeddedContent,
+      quizEmbedUrl: (!locked && c.quizEmbed) ? baseUrl + '?page=' + c.quizEmbed : null,
       videoUrl: locked ? null : (c.videoUrl || null),
       // (c.quiz || []) กันพังกรณีบทเรียนไม่มีแบบทดสอบเลย
       questions: locked ? [] : (c.quiz || []).map(q => ({ q: q.q, options: q.options })),

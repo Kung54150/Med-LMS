@@ -2125,6 +2125,7 @@ function exitContent() {
 /* ---------- quiz ---------- */
 function startQuiz(courseId) {
     var _c = COURSES.find(function(x){ return x.id === courseId; });
+  if (_c && _c.quizEmbedUrl) { startEmbeddedQuiz(_c); return; }
   if (_c && /CPR|ACLS/i.test(_c.title)) {
     window.top.location.href = SHIFT_BASE_URL + '?page=cpr';
     return;
@@ -2138,6 +2139,22 @@ function startQuiz(courseId) {
   document.getElementById('contentScreen').classList.add('hidden');
   document.getElementById('quizScreen').classList.remove('hidden');
   renderQuestion();
+}
+
+/* บทที่ "แบบทดสอบ" คือหน้าเว็บย่อย (เช่น แบบจำลองติดสาย EKG) — กดปุ่มแล้วบันทึกว่าเข้าเรียน จากนั้นเปิดหน้านั้นแทนข้อสอบปกติ */
+function startEmbeddedQuiz(c) {
+  document.getElementById('contentScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.remove('hidden');
+  document.getElementById('quizContainer').innerHTML =
+    '<div class="quiz-progress">' + c.title + '</div>' +
+    '<iframe class="embed-page" src="' + c.quizEmbedUrl + '" title="' + c.title + '" style="width:100%;height:820px;border:none;border-radius:10px;"></iframe>' +
+    '<div class="quiz-actions"><button class="btn-sm" onclick="exitQuiz()">ออกจากแบบทดสอบ</button></div>';
+  window.scrollTo(0, 0);
+  try {
+    google.script.run.withFailureHandler(function () {}).logSkillProgress({
+      module: 'ekg', lessonId: 'placement', lessonTitle: c.title, status: 'in_progress', note: 'กดเริ่มทำแบบทดสอบ'
+    });
+  } catch (e) {}
 }
 
 function renderQuestion() {
@@ -3279,6 +3296,8 @@ function generateOjtForm() {
   display:block;margin:10px auto;
   max-width:100% !important;height:auto !important;
 }
+/* หน้าเว็บย่อยที่ฝังในบทเรียน (embedPage) ต้องสูงเต็มกรอบ ไม่ให้ถูกบีบด้วยกฎ height:auto ด้านบน */
+.content-text iframe.embed-page,#quizContainer iframe.embed-page{height:820px !important;width:100% !important}
 .content-text,.content-text p,.content-text div{overflow-wrap:anywhere}
 html,body{overflow-x:hidden}
 </style>
