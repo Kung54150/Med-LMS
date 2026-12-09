@@ -1660,6 +1660,7 @@ function renderDashboardCourses() {
       el.insertAdjacentHTML('afterend',
         '<div class="ekg-sub">' +
         '<a class="ekg-sub-link" href="' + SHIFT_BASE_URL + '?page=ekg" target="_top"><span class="ekg-arrow">↳</span>📖 การอ่าน EKG</a>' +
+        '<a class="ekg-sub-link" href="' + SHIFT_BASE_URL + '?page=ekgplace" target="_top"><span class="ekg-arrow">↳</span>📍 ติดสาย EKG 12 Lead</a>' +
         '</div>'
       );
     }
@@ -3896,7 +3897,7 @@ window.renderMobileSubBox = function () {
   var base = (typeof SHIFT_BASE_URL !== 'undefined' ? SHIFT_BASE_URL : '');
   /* รายการบทเรียนย่อยของแต่ละหมวดหลัก — เพิ่มหมวด/บทย่อยใหม่ได้ที่นี่ */
   var SUB_MENUS = {
-    'ฝึกทักษะฉุกเฉิน': [ { label: '📖 การอ่าน EKG', url: base + '?page=ekg' } ]
+    'ฝึกทักษะฉุกเฉิน': [ { label: '📖 การอ่าน EKG', url: base + '?page=ekg' }, { label: '📍 ติดสาย EKG 12 Lead', url: base + '?page=ekgplace' } ]
   };
   var subs = SUB_MENUS[cat] || [];
   box.hidden = !subs.length;

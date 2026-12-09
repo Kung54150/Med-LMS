@@ -114,7 +114,8 @@ var EKG_OJT_COURSES = [
   { id: 'EKG-uwave',  title: 'การอ่าน EKG: U wave' },
   { id: 'EKG-test2',  title: 'การอ่าน EKG: บททดสอบ T wave · QT interval · U wave' },
   { id: 'EKG-full',   title: 'การอ่าน EKG: อ่านกราฟครบทุกขั้น (รวมทุกเรื่อง)' },
-  { id: 'EKG-st',     title: 'การอ่าน EKG: ST segment' }
+  { id: 'EKG-st',     title: 'การอ่าน EKG: ST segment' },
+  { id: 'EKG-placement', title: 'ติดสาย EKG 12 Lead: ตำแหน่ง Chest lead และ Limb lead' }
 ];
 
 // หน้าแอดมินเรียกเพื่อเพิ่มบท EKG ลงในช่องเลือก "สร้างแบบฟอร์ม OJT"

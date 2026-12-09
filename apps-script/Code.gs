@@ -2359,6 +2359,12 @@ function doGet(e) {
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
       .setTitle('การอ่าน EKG');
   }
+  if (e && e.parameter && e.parameter.page === 'ekgplace') {
+    return HtmlService.createHtmlOutputFromFile('EkgPlacement')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .setTitle('ฝึกติดสาย EKG 12 Lead');
+  }
   // ... โค้ดเดิมของ doGet ที่เหลือทั้งหมดอยู่ต่อจากนี้ ไม่ต้องแก้อะไร ...
 
   const page = (e && e.parameter && e.parameter.page) || '';
