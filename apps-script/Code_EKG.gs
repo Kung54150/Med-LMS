@@ -228,6 +228,18 @@ function saveEkgResult(data) {
   }
 }
 
+// ผู้ใช้นี้สอบผ่านแบบจำลองติดสาย EKG (บท placement) แล้วหรือยัง — ดูจากชีต EKG_Results (ร้อยละ ≥ 80)
+function ekgPlacementPassed_(email) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('EKG_Results');
+  if (!sh || sh.getLastRow() < 2) return false;
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues();
+  email = String(email || '').toLowerCase();
+  for (var i = 0; i < v.length; i++) {
+    if (String(v[i][0]).toLowerCase() === email && String(v[i][2]) === 'placement' && Number(v[i][6]) >= 80) return true;
+  }
+  return false;
+}
+
 // หาแถวใน Attempts ด้วย AttemptId (คอลัมน์ที่ 11 — ดูลำดับคอลัมน์ที่ appendRow ด้านบน)
 function ekgAttemptsRow_(attemptId) {
   var sh = ss_().getSheetByName(SHEET_ATTEMPTS);

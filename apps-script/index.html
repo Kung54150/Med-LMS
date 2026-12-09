@@ -3279,6 +3279,8 @@ function generateOjtForm() {
   display:block;margin:10px auto;
   max-width:100% !important;height:auto !important;
 }
+/* หน้าเว็บย่อยที่ฝังในบทเรียน (embedPage) ต้องสูงเต็มกรอบ ไม่ให้ถูกบีบด้วยกฎ height:auto ด้านบน */
+.content-text iframe.embed-page{height:820px !important;width:100% !important}
 .content-text,.content-text p,.content-text div{overflow-wrap:anywhere}
 html,body{overflow-x:hidden}
 </style>

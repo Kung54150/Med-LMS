@@ -19,9 +19,10 @@ const COURSES = [
     type: 'article',
     publishAt: '2026-12-09 00:00',
     embedPage: 'ekgplace',
+    embedNote: '<b>ขั้นตอน:</b> ① ทำแบบทดสอบติดสาย EKG ในกรอบด้านล่างโดยเลือก <b>โหมดสอบ</b> ให้ได้ตั้งแต่ 80% แล้วเซ็นชื่อ ② กลับมากดปุ่ม <b>"เริ่มทำแบบทดสอบ"</b> ด้านล่างสุดของหน้านี้เพื่อยืนยันและบันทึกว่าเรียนบทนี้แล้ว (ถ้าไม่กด ระบบจะไม่นับว่าเข้าเรียน)',
     quiz: [
       {
-        q: 'คุณได้ทำแบบทดสอบการติดสาย EKG 12 Lead ในโหมดสอบ และได้คะแนนผ่านเกณฑ์ 80% แล้วหรือไม่',
+        q: 'คุณทำแบบทดสอบติดสาย EKG 12 Lead ในโหมดสอบจนผ่านเกณฑ์ 80% แล้วใช่หรือไม่ (ระบบจะตรวจผลสอบจริงก่อนบันทึก)',
         options: ['ผ่านแล้ว', 'ยังไม่ผ่าน/ยังไม่ได้ทำ'],
         answer: 0
       }
@@ -2485,7 +2486,8 @@ function getCourses() {
 
     // บทเรียนที่ฝังเป็นหน้าเว็บย่อยแยกต่างหาก (เช่น เครื่องมือฝึกแบบโต้ตอบ) ใช้ embedPage แทน content ตรงๆ
     const embeddedContent = c.embedPage
-      ? '<iframe src="' + baseUrl + '?page=' + c.embedPage + '" style="width:100%;height:820px;border:none;border-radius:10px;" title="' + c.title + '"></iframe>' +
+      ? (c.embedNote ? '<div style="background:#fff7ed;border-left:4px solid #f59e0b;padding:10px 12px;border-radius:8px;margin:0 0 12px;font-size:13.5px;line-height:1.6">' + c.embedNote + '</div>' : '') +
+        '<iframe class="embed-page" src="' + baseUrl + '?page=' + c.embedPage + '" style="width:100%;height:820px;border:none;border-radius:10px;" title="' + c.title + '"></iframe>' +
         '<p style="margin-top:10px;font-size:12.5px;"><a href="' + baseUrl + '?page=' + c.embedPage + '" target="_blank" rel="noopener">เปิดแบบเต็มหน้าจอในแท็บใหม่ ↗</a></p>'
       : (c.content || null);
 
@@ -2559,6 +2561,10 @@ function submitQuiz(courseId, answersIndexArray) {
   }
   if (!contentDone) {
     throw new Error('กรุณาอ่านเนื้อหา/ดูคลิปให้ครบเงื่อนไขก่อนทำแบบทดสอบ');
+  }
+  // บท c16 (ติดสาย EKG 12 Lead): ต้องสอบผ่านในแบบจำลองก่อน จึงยืนยันบทเรียนได้
+  if (course.id === 'c16' && !ekgPlacementPassed_(user.email)) {
+    throw new Error('ยังไม่พบผลสอบผ่านจากแบบจำลองติดสาย EKG ในหน้านี้ กรุณาทำแบบทดสอบในโหมดสอบให้ได้ตั้งแต่ 80% ก่อน แล้วกดยืนยันอีกครั้ง');
   }
 
   let correctCount = 0;
