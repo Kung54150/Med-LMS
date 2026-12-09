@@ -14,7 +14,7 @@ const COURSES = [
     id: 'c16',
     title: 'ฝึกติดสาย EKG 12 Lead (ตำแหน่ง Chest lead และ Limb lead)',
     desc: 'แบบจำลองการติดสาย EKG 12 Lead บนหน้าอกและแขน-ขาของผู้ป่วย แตะเลือกตำแหน่งแล้วระบบให้คะแนนความแม่นยำ ผ่านเมื่อได้ตั้งแต่ 80% พร้อมเซ็นชื่อเพื่อใช้ในใบ OJT',
-    thumbnail: null,
+    thumbnail: 'https://raw.githubusercontent.com/Kung54150/Med-LMS/main/c16-ekg-placement-cover.jpg',
     category: 'Job Training',
     type: 'article',
     publishAt: '2026-12-09 00:00',
