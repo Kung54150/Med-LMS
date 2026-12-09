@@ -64,12 +64,13 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
   <div id="vIntro" class="view active">
     <div class="card"><h2>เลือกโหมด</h2>
       <div class="modes">
-        <button class="modebtn" onclick="start('practice')"><b>📘 โหมดฝึก</b><span>มีไกด์ ป้ายจุดสังเกต เส้นช่วย และผลตอบกลับทันทีหลังวางแต่ละจุด ไม่บันทึกคะแนน</span></button>
-        <button class="modebtn" onclick="start('test')"><b>📝 โหมดสอบ</b><span>ไม่มีไกด์และไม่บอกผลระหว่างทำ ตรวจคะแนนตอนส่ง ผ่านเมื่อ ≥ 80% จึงบันทึกผล</span></button>
+        <button class="modebtn" onclick="start('practice')"><b>📘 โหมดฝึก</b><span>ทำเหมือนข้อสอบจริง ไม่มีไกด์ระหว่างทำ ตรวจคะแนนและดูเฉลยหลังส่ง ไม่บันทึกคะแนน</span></button>
+        <button class="modebtn" onclick="start('test')"><b>📝 โหมดสอบ</b><span>ไม่มีไกด์ ตรวจคะแนนตอนส่ง ผ่านเมื่อ ≥ 80% จึงบันทึกผลลงระบบ</span></button>
       </div></div>
     <div class="card"><h2>วิธีใช้</h2><ul>
       <li>แตะชื่อ Lead (V1–V6) แล้วแตะตำแหน่งบนหน้าอกผู้ป่วย แตะจุดที่วางแล้วเพื่อเลือกและย้าย</li>
       <li>เมื่อครบ 6 จุด ไปติด Limb lead (RA, LA, RL, LL) บนแขนและขา</li>
+      <li>ไม่มีไกด์หรือเฉลยระหว่างทำ — ดูเฉลยพร้อมเส้นที่ใช้วัดได้หลังกดส่ง</li>
       <li>ใช้ปุ่ม 🔍 ซูม และ 📏 ไม้บรรทัด ช่วยวัดระยะได้ทุกโหมด</li>
       <li>คะแนนแต่ละจุด: คลาดไม่เกิน 1 ซม. = 100% · 1–3 ซม. = ใกล้เคียง (ลดลงตามระยะ) · เกินนั้นหรือผิดช่องซี่โครง/ผิดข้าง = ผิดตำแหน่ง</li>
       <li>คะแนนรวม = ค่าเฉลี่ย 10 จุด ต้องได้ <b>ตั้งแต่ 80%</b> จึงผ่าน</li></ul></div>
@@ -263,7 +264,7 @@ function start(mode){
   show('vGame');render();
 }
 const cur=()=>ST.phase==='chest'?ST.chest:ST.limb, curKeys=()=>ST.phase==='chest'?CHEST:LIMBK;
-const showGuides=()=>!isTest()&&ST.guides;
+const showGuides=()=>false;   // ไม่มีไกด์ระหว่างทำ — เฉลยแสดงหลังส่งคำตอบเท่านั้น
 
 function render(){
   const ph=ST.phase;
@@ -282,7 +283,6 @@ function render(){
   const tl=[];
   if(ph==='chest'){tl.push(`<button class="btn ${ST.zoom?'on':''}" data-act="zoom">🔍 ซูม</button>`,`<button class="btn ${ST.ruler?'on':''}" data-act="ruler">📏 ไม้บรรทัด</button>`)}
   tl.push(`<button class="btn" data-act="clear">↶ ล้างจุดนี้</button>`);
-  if(!isTest())tl.push(`<button class="btn ${ST.guides?'on':''}" data-act="guides">💡 ไกด์</button>`);
   $('tools').innerHTML=tl.join('');
   const n=Object.keys(cur()).length,need=curKeys().length;
   if(ph==='chest')$('nav').innerHTML=`<button class="btn" data-act="home">◀ เลือกโหมด</button><button class="btn p" data-act="next" ${n<need?'disabled':''}>ถัดไป: Limb lead ▶</button>`;
@@ -299,7 +299,6 @@ $('stage').addEventListener('click',ev=>{
   if(m&&m.dataset.mk!==ST.sel){ST.sel=m.dataset.mk;ST.fb='';render();return}
   if(!ST.sel)return;
   cur()[ST.sel]=p;ST.armed=false;
-  if(!isTest()){const g=ST.phase==='chest'?gradeChest(ST.sel,p):gradeLimb(ST.sel,p);ST.fb=`<b>${ST.sel}</b> · <span class="st ${g.cls}">${g.txt}</span> ${g.sub?'<small>('+g.sub+')</small>':''}`}
   ST.sel=nextEmpty();render();
 });
 $('pal').addEventListener('click',ev=>{const b=ev.target.closest('[data-lead]');if(!b)return;ST.sel=b.dataset.lead;ST.fb='';render()});
