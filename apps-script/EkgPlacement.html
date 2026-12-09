@@ -54,6 +54,9 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 .st{font-weight:700}.ok{color:var(--ok)}.near{color:var(--near)}.bad{color:var(--bad)}
 .res small{display:block;color:var(--mute);font-size:.75rem}
 .savemsg{font-size:.82rem;margin-top:8px;padding:8px 10px;border-radius:8px;background:#f3eef0}
+.sig-wrap{border:1px dashed #b9a7ad;border-radius:10px;background:#fff;overflow:hidden;margin:8px 0}
+.sig-wrap canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.signed{background:#d8f1e3;color:#116b3a;border-radius:10px;padding:10px 12px;font-size:.88rem;font-weight:600}
 .legend{font-size:.75rem;color:var(--mute);margin:6px 2px}
 </style>
 </head>
@@ -92,6 +95,11 @@ button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
       <div class="legend" id="rLegend"></div>
       <div class="nav"><button class="btn p" id="keyBtn" onclick="toggleKey()">👁️ ดูเฉลย</button></div></div>
     <div class="card"><ul class="res" id="rList"></ul><div class="savemsg" id="saveMsg" hidden></div></div>
+    <div class="card" id="signCard" hidden><div id="signDone" class="signed" hidden>✅ เซ็นชื่อและบันทึกเรียบร้อย — ผลผ่านแสดงในใบ OJT และสรุปการเรียนรู้แล้ว</div><div id="signBody"><h2>✍️ เซ็นชื่อยืนยันการผ่าน</h2>
+      <p>คุณผ่านเกณฑ์แล้ว เซ็นชื่อในกรอบเพื่อใช้ในใบ OJT และสรุปการเรียนรู้ (ใช้นิ้วหรือเมาส์เซ็น)</p>
+      <div class="sig-wrap"><canvas id="sigPad" width="500" height="170"></canvas></div>
+      <div class="nav"><button class="btn" id="sigClear" type="button">ล้าง</button><button class="btn p" id="sigOk" type="button">ยืนยันลายเซ็น</button></div>
+      <div class="savemsg" id="sigMsg" hidden></div></div></div>
     <div class="nav"><button class="btn" onclick="start(ST.mode)">🔁 ลองใหม่</button><button class="btn" onclick="showIntro()">เลือกโหมด</button></div>
   </div>
 </div>
@@ -338,17 +346,68 @@ function renderResultSvg(){
 }
 function toggleKey(){ST.key=!ST.key;renderResultSvg()}
 
+/* ---------- รูปกระดาษคำตอบ: แปลง SVG เป็น JPEG ขนาดไม่เกินช่องของชีต (~49,000 ตัวอักษร) ---------- */
+function svgToJpeg(svg,w,h){return new Promise((res,rej)=>{
+  const img=new Image();
+  img.onload=()=>{let q=.6,sc=1.1,out='';
+    for(let i=0;i<7;i++){const c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      out=c.toDataURL('image/jpeg',q);if(out.length<=48000)break;q=Math.max(.35,q-.07);sc*=.88}
+    res(out)};
+  img.onerror=rej;
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.replace('<svg ','<svg width="'+w+'" height="'+h+'" '));
+})}
+function paperImages(){
+  const r=ST.res,lc=[],ll=[];
+  r.items.forEach(g=>{if(g.pct<100){const isC=CHEST.indexOf(g.k)>=0,t=isC?TGT[g.k]:LIMB[g.k].t;(isC?lc:ll).push([t,g.place,g.cls==='bad'?'#d23a3a':'#d98a00'])}});
+  const chest=chestSVG({vb:VB_RES,answer:true,labels:false,targets:TGT,lines:lc,marks:ST.chest,mr:13});
+  const limb=limbSVG({guides:true,targets:true,lines:ll,marks:ST.limb});
+  return Promise.all([svgToJpeg(chest,570,465),svgToJpeg(limb,360,590)]);
+}
+const RUN=()=>(window.google&&google.script&&google.script.run)?google.script.run:null;
+function payload(extra){const r=ST.res;return Object.assign({lessonId:'placement',lessonTitle:'การติดสาย EKG 12 Lead',score:r.avg,total:100,displayScore:r.avg,displayTotal:100,passedAt:new Date().toISOString()},extra)}
+
 function save(){
-  const m=$('saveMsg'),r=ST.res;m.hidden=false;
+  const m=$('saveMsg'),r=ST.res;m.hidden=false;$('signCard').hidden=true;ST.attemptId='';
   if(!isTest()){m.textContent='โหมดฝึกไม่บันทึกคะแนน — พร้อมแล้วลองโหมดสอบได้เลย';return}
   if(!r.pass){m.textContent='คะแนนยังไม่ถึง '+PASS+'% จึงไม่บันทึกผล — ทบทวนจากเฉลยแล้วสอบใหม่ได้';return}
-  if(!(window.google&&google.script&&google.script.run)){m.textContent='(เปิดนอกระบบ จึงไม่ได้บันทึกผล)';return}
-  m.textContent='กำลังบันทึกผล…';
-  const paper={items:r.items.map(g=>({q:g.k+' — '+TXT[g.k],chosenText:g.txt.replace(/^[^\wก-๙]+/,'')+(g.sub?' ('+g.sub+')':''),correctText:TXT[g.k],correct:g.pct>=PASS})),images:[]};
-  google.script.run.withSuccessHandler(()=>{m.textContent='✅ บันทึกผลสอบเรียบร้อยแล้ว (ดูได้ในประวัติ/แบบฟอร์ม OJT)'})
-    .withFailureHandler(e=>{m.textContent='บันทึกผลไม่สำเร็จ: '+(e&&e.message||e)})
-    .saveEkgResult({lessonId:'placement',lessonTitle:'การติดสาย EKG 12 Lead',score:r.avg,total:100,displayScore:r.avg,displayTotal:100,passedAt:new Date().toISOString(),paper:paper});
+  if(!RUN()){m.textContent='(เปิดนอกระบบ จึงไม่ได้บันทึกผล)';showSign();return}
+  m.textContent='กำลังบันทึกผลและรูปกระดาษคำตอบ…';
+  const items=r.items.map(g=>({q:g.k+' — '+TXT[g.k],chosenText:g.txt.replace(/^[^\wก-๙]+/,'')+(g.sub?' ('+g.sub+')':''),correctText:TXT[g.k],correct:g.pct>=PASS}));
+  paperImages().catch(()=>[null,null]).then(im=>{
+    const images=new Array(10).fill(null);images[0]=im[0]||null;images[6]=im[1]||null;   // รูปแรกของ Chest (ข้อ V1) และ Limb (ข้อ RA)
+    RUN().withSuccessHandler(res=>{ST.attemptId=(res&&res.attemptId)||'';m.textContent='✅ บันทึกผลสอบแล้ว คะแนน '+r.avg+'% — เซ็นชื่อด้านล่างเพื่อใช้ในใบ OJT';showSign()})
+      .withFailureHandler(e=>{m.innerHTML='บันทึกผลไม่สำเร็จ: '+(e&&e.message||e)+' <button class="btn" style="min-width:0;padding:4px 10px" onclick="save()">ลองบันทึกอีกครั้ง</button>'})
+      .saveEkgResult(payload({paper:{items:items,images:images}}));
+  });
 }
+
+/* ---------- ลายเซ็น ---------- */
+let sigCtx=null,sigHas=false,sigDraw=false;
+function showSign(){
+  const card=$('signCard');card.hidden=false;$('signBody').hidden=false;$('signDone').hidden=true;$('sigMsg').hidden=true;$('sigOk').disabled=false;$('sigOk').textContent='ยืนยันลายเซ็น';
+  const c=$('sigPad');sigCtx=c.getContext('2d');sigHas=false;
+  sigCtx.fillStyle='#fff';sigCtx.fillRect(0,0,c.width,c.height);
+  sigCtx.strokeStyle='#1f2937';sigCtx.lineWidth=2.4;sigCtx.lineCap='round';sigCtx.lineJoin='round';
+  card.scrollIntoView({behavior:'smooth',block:'center'});
+}
+(function(){
+  const c=$('sigPad');
+  const pos=e=>{const r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}};
+  c.addEventListener('pointerdown',e=>{e.preventDefault();sigDraw=true;c.setPointerCapture(e.pointerId);const p=pos(e);sigCtx.beginPath();sigCtx.moveTo(p.x,p.y)});
+  c.addEventListener('pointermove',e=>{if(!sigDraw)return;e.preventDefault();const p=pos(e);sigCtx.lineTo(p.x,p.y);sigCtx.stroke();sigHas=true});
+  const end=()=>{sigDraw=false};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+  $('sigClear').addEventListener('click',()=>{sigCtx.fillStyle='#fff';sigCtx.fillRect(0,0,c.width,c.height);sigHas=false});
+  $('sigOk').addEventListener('click',()=>{
+    const m=$('sigMsg');m.hidden=false;
+    if(!sigHas){m.textContent='กรุณาเซ็นชื่อในกรอบก่อน';return}
+    if(!RUN()){m.textContent='(เปิดนอกระบบ จึงไม่ได้บันทึกลายเซ็น)';return}
+    const sig=c.toDataURL('image/png'),btn=$('sigOk');btn.disabled=true;btn.textContent='กำลังบันทึก…';
+    RUN().withSuccessHandler(()=>{$('signBody').hidden=true;$('signDone').hidden=false})
+      .withFailureHandler(e=>{btn.disabled=false;btn.textContent='ยืนยันลายเซ็น';m.textContent='บันทึกไม่สำเร็จ: '+(e&&e.message||e)})
+      .saveEkgResult(payload({signature:sig,attemptId:ST.attemptId||undefined}));
+  });
+})();
 
 if(window.google&&google.script&&google.script.run)google.script.run.withSuccessHandler(u=>{$('homeLink').href=u}).withFailureHandler(()=>{}).getEkgHomeUrl();
 </script>
