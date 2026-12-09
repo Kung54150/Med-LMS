@@ -2146,18 +2146,24 @@ function startQuiz(courseId) {
 
 /* บทที่ "แบบทดสอบ" คือหน้าเว็บย่อย (เช่น แบบจำลองติดสาย EKG) — กดปุ่มแล้วบันทึกว่าเข้าเรียน จากนั้นเปิดหน้านั้นแทนข้อสอบปกติ */
 function startEmbeddedQuiz(c) {
+  // หน้าเว็บ Apps Script ฝังซ้อนใน iframe แล้วขึ้น "script.google.com refused to connect" จึงเปิดเป็นหน้าเต็มเหมือนบท CPR
   document.getElementById('contentScreen').classList.add('hidden');
   document.getElementById('quizScreen').classList.remove('hidden');
+  var url = c.quizEmbedUrl;
   document.getElementById('quizContainer').innerHTML =
     '<div class="quiz-progress">' + c.title + '</div>' +
-    '<iframe class="embed-page" src="' + c.quizEmbedUrl + '" title="' + c.title + '" style="width:100%;height:820px;border:none;border-radius:10px;"></iframe>' +
-    '<div class="quiz-actions"><button class="btn-sm" onclick="exitQuiz()">ออกจากแบบทดสอบ</button></div>';
+    '<p style="margin:14px 0">กำลังบันทึกการเข้าเรียนและเปิดแบบจำลอง…</p>' +
+    '<div class="quiz-actions"><button class="btn-sm" onclick="exitQuiz()">ยกเลิก</button>' +
+    '<button class="btn-sm" onclick="window.top.location.href=\'' + url + '\'">เปิดแบบจำลองเดี๋ยวนี้</button></div>';
   window.scrollTo(0, 0);
+  var went = false;
+  function go() { if (went) return; went = true; window.top.location.href = url; }
   try {
-    google.script.run.withFailureHandler(function () {}).logSkillProgress({
+    google.script.run.withSuccessHandler(go).withFailureHandler(go).logSkillProgress({
       module: 'ekg', lessonId: 'placement', lessonTitle: c.title, status: 'in_progress', note: 'กดเริ่มทำแบบทดสอบ'
     });
-  } catch (e) {}
+    setTimeout(go, 4000);
+  } catch (e) { go(); }
 }
 
 function renderQuestion() {
