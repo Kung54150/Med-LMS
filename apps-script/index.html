@@ -1525,10 +1525,13 @@ function backToAdminDashboard() {
 }
 
 /* สถานะบทเรียนของผู้เรียน: ผ่านแล้ว / ยังไม่ผ่าน (เข้าเรียนแล้วแต่ยังไม่ผ่านหรือยังไม่ได้สอบ) / ยังไม่เข้าเรียน */
+/* บทที่ผลสอบถูกบันทึกภายใต้รหัสบทอื่น (แบบจำลองติดสาย EKG บันทึกเป็น EKG-placement) */
+const COURSE_ATTEMPT_ALIAS = { c16: 'EKG-placement' };
 function courseStatusInfo(c) {
-  const passed = MY_HISTORY.some(h => h.courseId === c.id && h.pass);
+  const ids = [c.id, COURSE_ATTEMPT_ALIAS[c.id]];
+  const passed = MY_HISTORY.some(h => ids.indexOf(h.courseId) > -1 && h.pass);
   if (passed) return { key: 'passed', label: 'ผ่านแล้ว', badgeClass: 'done' };
-  const started = !!MY_PROGRESS[c.id] || MY_HISTORY.some(h => h.courseId === c.id);
+  const started = !!MY_PROGRESS[c.id] || MY_HISTORY.some(h => ids.indexOf(h.courseId) > -1);
   if (started) return { key: 'not_passed', label: 'ยังไม่ผ่าน', badgeClass: 'fail' };
   return { key: 'not_started', label: 'ยังไม่เข้าเรียน', badgeClass: 'new' };
 }

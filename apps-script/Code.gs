@@ -2715,6 +2715,9 @@ function readAllProgress_() {
   return map;
 }
 
+// บทที่ผลสอบถูกบันทึกภายใต้รหัสบทอื่น (แบบจำลองติดสาย EKG ของบท c16 บันทึกเป็น EKG-placement)
+const COURSE_ATTEMPT_ALIAS = { c16: 'EKG-placement' };
+
 function getAllEmployeesSummary() {
   requireAdmin_();
   const sh = getSheet_(SHEET_USERS);
@@ -2756,6 +2759,10 @@ if (idxPos === -1) idxPos = headers.indexOf('ตำแหน่ง');
     const completedCourseIds = [...new Set(mine.filter(a => a.pass).map(a => a.courseId))]
       .filter(id => id !== 'S1' && String(id).indexOf('CPR-') !== 0);
     if (cprOk) completedCourseIds.push('S1');
+    Object.keys(COURSE_ATTEMPT_ALIAS).forEach(cid => {   // ผ่านด้วยรหัสบทที่ผูกกัน → นับเป็นผ่านของบทหลักแทน
+      const k = completedCourseIds.indexOf(COURSE_ATTEMPT_ALIAS[cid]);
+      if (k > -1) { completedCourseIds.splice(k, 1); if (completedCourseIds.indexOf(cid) < 0) completedCourseIds.push(cid); }
+    });
 
     // สถานะรายบทเรียนต่อคน เพื่อให้ Admin เห็นชัดว่าใครยังไม่ผ่านบทเรียนใดโดยไม่ต้องกดดูรายละเอียด
     const courseStatus = COURSES.map(c => {
@@ -2765,7 +2772,7 @@ if (idxPos === -1) idxPos = headers.indexOf('ตำแหน่ง');
       }
       const passed = completedCourseIds.indexOf(c.id) > -1;
       if (passed) return { id: c.id, title: c.title, status: 'passed' };
-      const started = !!(progressMap[emailLower] && progressMap[emailLower][c.id]) || mine.some(a => a.courseId === c.id);
+      const started = !!(progressMap[emailLower] && progressMap[emailLower][c.id]) || mine.some(a => a.courseId === c.id || a.courseId === COURSE_ATTEMPT_ALIAS[c.id]);
       return { id: c.id, title: c.title, status: started ? 'not_passed' : 'not_started' };
     });
     employees.push({
