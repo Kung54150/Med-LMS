@@ -380,11 +380,13 @@ function ekgBackfillPoints_(dryRun) {
   try {
     var c16 = COURSES.filter(function (c) { return c.id === 'c16'; })[0];
     var att = getSheet_(SHEET_ATTEMPTS).getDataRange().getValues();
-    var cands = [];
+    var cands = [], seen = 0, best = 0;
     for (var i = 1; i < att.length; i++) {
       var r = att[i];
       if (String(r[4]) !== 'EKG-placement') continue;
       var sc = Number(r[6]) || 0, tot = Number(r[7]) || 0;
+      seen++;
+      if (tot && sc / tot * 100 > best) best = sc / tot * 100;
       if (!tot || sc < tot) continue;                                  // ต้องเต็ม 100%
       cands.push({ time: new Date(r[0]), email: String(r[1]).trim().toLowerCase(), name: r[2], dept: r[3], attemptId: r[10] });
     }
@@ -415,6 +417,7 @@ function ekgBackfillPoints_(dryRun) {
       if (!dryRun) sh.appendRow([c.time, c.email, c.name, c.dept, c16.id, c16.title, rank, points, c.attemptId]);
       count++;
     });
+    log.unshift('ผลสอบ EKG-placement ในชีต Attempts ทั้งหมด ' + seen + ' รายการ · คะแนนสูงสุด ' + Math.round(best) + '% · เต็ม 100% ' + cands.length + ' รายการ · มีแต้ม c16 อยู่แล้ว ' + Object.keys(had).length + ' คน');
     Logger.log((dryRun ? '[ทดลอง ไม่เขียนชีต]\n' : '[เขียนลงชีต Points แล้ว]\n') + (log.join('\n') || 'ไม่มีรายการที่ต้องเติม'));
     return log;
   } finally {
