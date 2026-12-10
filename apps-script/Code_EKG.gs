@@ -202,6 +202,16 @@ function saveEkgResult(data) {
       }
     }
 
+    // แจกแต้มสะสม: บทติดสาย EKG (c16) ไม่ผ่าน submitQuiz() จึงต้องเรียกที่นี่เอง — กติกาเดียวกับบทอื่น (ต้องได้เต็ม 100%)
+    // รหัสบทที่ใช้ในชีต Points คือ c16 (ไม่ใช่ EKG-placement) เพื่อให้นับโควต้า 5 คนแรก/ได้ครั้งเดียวต่อบทตรงกัน
+    // ถูกเรียกซ้ำตอนเซ็นชื่อได้ ไม่ซ้ำ เพราะ awardPointsIfEligible_ เช็คว่าเคยได้แต้มบทนี้แล้วหรือยัง
+    if (course.id === 'EKG-placement' && dScore >= dTotal && typeof awardPointsIfEligible_ === 'function' && user && user.ok) {
+      try {
+        var c16 = COURSES.filter(function (c) { return c.id === 'c16'; })[0];
+        if (c16) awardPointsIfEligible_(user, c16, attemptId);
+      } catch (e) { /* ไม่ให้ปัญหาเรื่องแต้มไปบล็อกการบันทึกผลสอบ */ }
+    }
+
     // (4) กระดาษคำตอบ: รูปกราฟต่อข้อ — เขียนทับของเดิมของ AttemptId นี้เสมอ (เก็บเฉพาะชุดล่าสุด)
     if (paper) saveEkgPaperImages_(attemptId, paper.images || []);
 
@@ -354,3 +364,60 @@ function getEkgSignedLessons() {
   return out;
 }
 
+
+// ========== เติมแต้มย้อนหลังบท c16 (ติดสาย EKG) ==========
+// ใช้ครั้งเดียว: เปิด Apps Script editor → เลือกฟังก์ชัน backfillEkgPlacementPoints → Run
+//  - รันครั้งแรกเป็น "ทดลอง" (dryRun) ดูผลใน Logs ก่อน ไม่เขียนชีต
+//  - พอพอใจแล้วรัน backfillEkgPlacementPointsApply เพื่อเขียนลงชีต Points จริง
+// กติกาเหมือนระบบปกติ: เฉพาะคนที่เคยได้ 100% / ได้ครั้งเดียวต่อบท / เรียงตามเวลาสอบ 5 คนแรก (5,4,3,2,1)
+// / ข้ามหัวหน้า admin hr / ข้ามคนที่แต้มค้างครบ 50 / ข้ามคนที่มีแต้ม c16 อยู่แล้ว (รันซ้ำได้ ไม่ซ้ำ)
+function backfillEkgPlacementPoints() { return ekgBackfillPoints_(true); }
+function backfillEkgPlacementPointsApply() { return ekgBackfillPoints_(false); }
+
+function ekgBackfillPoints_(dryRun) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var c16 = COURSES.filter(function (c) { return c.id === 'c16'; })[0];
+    var att = getSheet_(SHEET_ATTEMPTS).getDataRange().getValues();
+    var cands = [];
+    for (var i = 1; i < att.length; i++) {
+      var r = att[i];
+      if (String(r[4]) !== 'EKG-placement') continue;
+      var sc = Number(r[6]) || 0, tot = Number(r[7]) || 0;
+      if (!tot || sc < tot) continue;                                  // ต้องเต็ม 100%
+      cands.push({ time: new Date(r[0]), email: String(r[1]).trim().toLowerCase(), name: r[2], dept: r[3], attemptId: r[10] });
+    }
+    cands.sort(function (a, b) { return a.time - b.time; });
+
+    var users = getSheet_(SHEET_USERS).getDataRange().getValues();
+    var h = users[0], iE = h.indexOf('Email'), iR = h.indexOf('Role');
+    var roles = {};
+    for (var u = 1; u < users.length; u++) roles[String(users[u][iE]).trim().toLowerCase()] = String(users[u][iR] || 'employee').toLowerCase();
+
+    var sh = getSheet_(SHEET_POINTS);
+    var pts = sh.getDataRange().getValues();
+    var count = 0, had = {};
+    for (var p = 1; p < pts.length; p++) {
+      if (pts[p][4] === 'c16') { count++; had[String(pts[p][1]).toLowerCase()] = true; }
+    }
+
+    var log = [];
+    cands.forEach(function (c) {
+      var who = c.email + ' (' + Utilities.formatDate(c.time, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') + ')';
+      if (had[c.email]) return;                                        // คนเดิมที่เคยได้/เคยประมวลผลแล้ว
+      had[c.email] = true;                                             // นับเฉพาะครั้งแรกสุดของแต่ละคน
+      if (!canEarnPoints_({ email: c.email, role: roles[c.email] || 'employee' })) { log.push('ข้าม (ไม่มีสิทธิ์สะสมแต้ม): ' + who); return; }
+      if (count >= POINTS_QUOTA_PER_COURSE) { log.push('ข้าม (เต็มโควต้า 5 คนแรก): ' + who); return; }
+      if (getPointsBalance_(c.email) >= POINTS_TO_REDEEM) { log.push('ข้าม (แต้มค้างครบ 50): ' + who); return; }
+      var rank = count + 1, points = POINTS_BY_RANK[rank - 1];
+      log.push((dryRun ? 'จะให้ ' : 'ให้แล้ว ') + points + ' แต้ม (อันดับ ' + rank + '): ' + who);
+      if (!dryRun) sh.appendRow([c.time, c.email, c.name, c.dept, c16.id, c16.title, rank, points, c.attemptId]);
+      count++;
+    });
+    Logger.log((dryRun ? '[ทดลอง ไม่เขียนชีต]\n' : '[เขียนลงชีต Points แล้ว]\n') + (log.join('\n') || 'ไม่มีรายการที่ต้องเติม'));
+    return log;
+  } finally {
+    lock.releaseLock();
+  }
+}
