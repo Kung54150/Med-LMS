@@ -202,6 +202,16 @@ function saveEkgResult(data) {
       }
     }
 
+    // แจกแต้มสะสม: บทติดสาย EKG (c16) ไม่ผ่าน submitQuiz() จึงต้องเรียกที่นี่เอง — กติกาเดียวกับบทอื่น (ต้องได้เต็ม 100%)
+    // รหัสบทที่ใช้ในชีต Points คือ c16 (ไม่ใช่ EKG-placement) เพื่อให้นับโควต้า 5 คนแรก/ได้ครั้งเดียวต่อบทตรงกัน
+    // ถูกเรียกซ้ำตอนเซ็นชื่อได้ ไม่ซ้ำ เพราะ awardPointsIfEligible_ เช็คว่าเคยได้แต้มบทนี้แล้วหรือยัง
+    if (course.id === 'EKG-placement' && dScore >= dTotal && typeof awardPointsIfEligible_ === 'function' && user && user.ok) {
+      try {
+        var c16 = COURSES.filter(function (c) { return c.id === 'c16'; })[0];
+        if (c16) awardPointsIfEligible_(user, c16, attemptId);
+      } catch (e) { /* ไม่ให้ปัญหาเรื่องแต้มไปบล็อกการบันทึกผลสอบ */ }
+    }
+
     // (4) กระดาษคำตอบ: รูปกราฟต่อข้อ — เขียนทับของเดิมของ AttemptId นี้เสมอ (เก็บเฉพาะชุดล่าสุด)
     if (paper) saveEkgPaperImages_(attemptId, paper.images || []);
 
