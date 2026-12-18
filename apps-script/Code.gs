@@ -2818,7 +2818,10 @@ function buildOjtExportSheet(courseId) {
     throw new Error('ไม่พบชีตต้นแบบ "' + SHEET_OJT_TEMPLATE + '" กรุณา Import ไฟล์แบบฟอร์ม OJT ของโรงพยาบาลเป็นแท็บใหม่ชื่อนี้ก่อน (ดูวิธีทำใน SETUP_GUIDE.md หัวข้อ "ลายเซ็นอิเล็กทรอนิกส์")');
   }
 
-  const signatures = readSignatures_().filter(s => s.courseId === courseId);
+  // บางบทบันทึกลายเซ็นภายใต้รหัสอื่น (เช่น c16 ติดสาย EKG บันทึกเป็น EKG-placement) จึงต้องนับทั้งสองรหัส
+  const sigIds = [courseId];
+  if (COURSE_ATTEMPT_ALIAS[courseId]) sigIds.push(COURSE_ATTEMPT_ALIAS[courseId]);
+  const signatures = readSignatures_().filter(s => sigIds.indexOf(String(s.courseId)) !== -1);
   const latestByEmail = {};
   signatures.forEach(s => { latestByEmail[s.email.toLowerCase()] = s; });
   const signedList = Object.values(latestByEmail);
