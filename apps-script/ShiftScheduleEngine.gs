@@ -60,7 +60,7 @@ function Shift_scheduleSheet_() {
 }
 
 // ================== PATTERN อัตรากำลัง (ตั้งค่าต่อเดือน ต่อกลุ่ม) ==================
-// byKey เก็บ slot list โดย key = "weekday:weekParity" — weekParity ใช้เฉพาะ PNNA วันจันทร์ (odd/even) วันอื่นใช้ 'all' เสมอ
+// byKey เก็บ slot list โดย key = "weekday:weekParity" — weekParity = 'all' (ทุกสัปดาห์) หรือ 'odd'/'even' (ครั้งที่ 1,3,5 / 2,4 ของวันนั้นในเดือน) ตั้งได้ทุกวัน ทุกกลุ่ม
 // byKey[key] = [{ start, end, count }, ...] — 1 แถว = 1 ช่วงเวลา + จำนวนคนที่ต้องมีในช่วงนั้น (ไม่ต้องเพิ่มแถวซ้ำถ้าเวลาเดียวกัน)
 function Shift_getPatternSettings(monthStr, group) {
   try {
@@ -295,7 +295,7 @@ function Shift_generateDraftSchedule(monthStr, group) {
   });
 
   const days = [];
-  let mondayCount = 0;
+  const weekdayCount = {}; // นับว่าเป็นวันนั้นในสัปดาห์ครั้งที่เท่าไหร่ของเดือน (ใช้แยกสัปดาห์คี่/คู่)
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateObj = new Date(y, m - 1, d);
@@ -303,16 +303,14 @@ function Shift_generateDraftSchedule(monthStr, group) {
     const dateStr = Utilities.formatDate(dateObj, Session.getScriptTimeZone(), 'yyyy-MM-dd');
     const isHoliday = !!holidaySet[dateStr];
     const isWeekend = (wd === 0 || wd === 6);
-    if (wd === 1) mondayCount++;
+    weekdayCount[wd] = (weekdayCount[wd] || 0) + 1;
 
     // วันนักขัตฤกษ์จัดอัตรากำลังตามวันในสัปดาห์ปกติ — isHoliday ใช้แค่ติดป้ายให้ทราบ
     const patternWd = wd;
-    let parity = 'all';
-    if (group === 'PNNA' && patternWd === 1) {
-      parity = (mondayCount % 2 === 1) ? 'odd' : 'even'; // จันทร์ที่ 1,3,5 = คี่ / 2,4 = คู่
-    }
+    // ครั้งที่ 1,3,5 ของวันนั้นในเดือน = คี่ / 2,4 = คู่ (ถ้าไม่ได้ตั้งแยกไว้จะ fallback ไปใช้ 'all' ด้านล่าง)
+    const parity = (weekdayCount[wd] % 2 === 1) ? 'odd' : 'even';
     let patternRows = patternByKey[patternWd + ':' + parity] || [];
-    if (!patternRows.length && parity !== 'all') patternRows = patternByKey[patternWd + ':all'] || [];
+    if (!patternRows.length) patternRows = patternByKey[patternWd + ':all'] || [];
     let slotDefs = [];
     patternRows.forEach(p => {
       const cnt = Math.max(1, Number(p.count) || 1);

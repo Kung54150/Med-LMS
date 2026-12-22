@@ -243,7 +243,7 @@
           <button class="action secondary" onclick="copyPatternPrev()">คัดลอกจากเดือนก่อนหน้า</button>
           <button class="action" onclick="savePattern()">บันทึก Pattern เดือนนี้</button>
         </div>
-        <div class="hint">แต่ละแถว = เวลาเข้า-ออกของพนักงาน 1 คนในวันนั้น เช่น "คนที่ 1: 7.00–17.00" — ถ้ามีคนอื่นทำเวลาเดียวกันอีก ให้กดปุ่ม "+ เพิ่มคน" แล้วกรอกช่วงเวลาเดิมซ้ำได้เลย (นับเป็นคนละแถว/คนละคน) แก้ไขได้ทุกเดือน เพราะจำนวนคนแต่ละเดือนไม่เท่ากัน ใช้รูปแบบเวลาแบบ "7.00" หรือ "7:00" ก็ได้</div>
+        <div class="hint">แต่ละแถว = เวลาเข้า-ออกของพนักงาน 1 คนในวันนั้น เช่น "คนที่ 1: 7.00–17.00" — ถ้ามีคนอื่นทำเวลาเดียวกันอีก ให้กดปุ่ม "+ เพิ่มคน" แล้วกรอกช่วงเวลาเดิมซ้ำได้เลย (นับเป็นคนละแถว/คนละคน) ติ๊ก "แยกสัปดาห์คี่/คู่" ในแต่ละวันเพื่อตั้งอัตรากำลังสัปดาห์คี่ (ครั้งที่ 1,3,5 ของวันนั้นในเดือน) กับสัปดาห์คู่ (ครั้งที่ 2,4) ต่างกันได้ แก้ไขได้ทุกเดือน เพราะจำนวนคนแต่ละเดือนไม่เท่ากัน ใช้รูปแบบเวลาแบบ "7.00" หรือ "7:00" ก็ได้</div>
         <div class="hint">เฉพาะกลุ่ม RN — ท้ายแต่ละวันมีช่อง "ต้องมีคนขึ้น CP อย่างน้อย ___ คน" ถ้ากรอกไว้มากกว่า 0 ตัวสร้างตารางร่างจะจัดคนไป CP ให้ครบตามจำนวนนี้อัตโนมัติ (เอาคนที่ขอ CP เองมาก่อน แล้วเลือกคนที่ขึ้นเวรสะสมน้อยที่สุดมาเติมให้ครบ พร้อมแจ้งเตือนให้ตรวจสอบ) ถ้าเว้นว่างหรือใส่ 0 ไว้ ระบบจะยึดตามคำขอ CP ของพนักงานเองเหมือนเดิม (แค่เตือนถ้าวันนั้นไม่มีใครขอ CP เลย) — ควรตั้งเลขนี้ให้สอดคล้องกับ "CPSlots" (เพดานจำนวนคนขอ CP ได้) ในแท็บโควต้าต่อวันด้วย ไม่ให้ขัดกันเอง</div>
       </div>
       <div id="patternBlocks">กำลังโหลด...</div>
@@ -848,39 +848,65 @@
     const group = document.getElementById('patGroup').value;
     const container = document.getElementById('patternBlocks');
     container.innerHTML = '';
-    const entries = [];
+    const byKey = patternData.byKey || {};
+    // ขยายแถวเก่าที่อาจมี count>1 กลับเป็น 1 แถว = 1 คนเสมอ เพื่อให้ตรงกับฟอร์มนี้
+    const expand = key => {
+      const out = [];
+      (byKey[key] || []).forEach(s=>{ const n = Math.max(1, Number(s.count)||1); for(let i=0;i<n;i++) out.push({start:s.start, end:s.end}); });
+      return out;
+    };
     for(let wd=0; wd<7; wd++){
-      if(group==='PNNA' && wd===1){
-        entries.push({wd:1, parity:'odd', label:'จันทร์ (สัปดาห์คี่ 1,3,5)'});
-        entries.push({wd:1, parity:'even', label:'จันทร์ (สัปดาห์คู่ 2,4)'});
-      } else {
-        entries.push({wd:wd, parity:'all', label:WEEKDAY_FULL[wd]});
-      }
-    }
-    entries.forEach(entry=>{
-      const key = entry.wd+':'+entry.parity;
-      const slots = (patternData.byKey && patternData.byKey[key]) || [];
-      // ขยายแถวเก่าที่อาจมี count>1 (จากช่วงที่เคยลองใช้ฟอร์แมตช่วงเวลา+จำนวนคน) กลับเป็น 1 แถว = 1 คนเสมอ เพื่อให้ตรงกับฟอร์มนี้
-      const perPerson = [];
-      slots.forEach(s=>{ const n = Math.max(1, Number(s.count)||1); for(let i=0;i<n;i++) perPerson.push({start:s.start, end:s.end}); });
-      const totalCount = perPerson.length;
-      const cpRequired = (group === 'RN' && patternCPData && patternCPData.byKey) ? (patternCPData.byKey[entry.wd+':all'] || 0) : 0;
+      const oddRows = expand(wd+':odd'), evenRows = expand(wd+':even'), allRows = expand(wd+':all');
+      const split = (oddRows.length + evenRows.length) > 0;
+      const cpRequired = (group === 'RN' && patternCPData && patternCPData.byKey) ? (patternCPData.byKey[wd+':all'] || 0) : 0;
       const block = document.createElement('div');
-      block.className='card'; block.dataset.wd=entry.wd; block.dataset.parity=entry.parity;
-      block.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:8px;">'
-        + '<b style="color:var(--teal-dark);">'+entry.label+'</b>'
-        + '<span class="hint" style="margin:0;" data-count>รวม '+totalCount+' คน</span></div>'
+      block.className='card'; block.dataset.wd=wd;
+      const part = (parity, label) => '<div class="parityPart" data-parity="'+parity+'" style="margin-bottom:8px;">'
+        + '<div class="row" style="justify-content:space-between;margin-bottom:6px;"><b style="font-size:13px;">'+label+'</b>'
+        + '<span class="hint" style="margin:0;" data-count>รวม 0 คน</span></div>'
         + '<div class="slotRows"></div>'
-        + '<button type="button" class="action secondary" style="padding:5px 10px;font-size:12px;" onclick="addSlotRow(this)">+ เพิ่มคน</button>'
+        + '<button type="button" class="action secondary" style="padding:5px 10px;font-size:12px;" onclick="addSlotRow(this)">+ เพิ่มคน</button></div>';
+      block.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:8px;">'
+        + '<b style="color:var(--teal-dark);">'+WEEKDAY_FULL[wd]+'</b>'
+        + '<label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:4px;"><input type="checkbox" class="splitParity"'+(split?' checked':'')+'> แยกสัปดาห์คี่/คู่</label></div>'
+        + '<div class="partsAll">'+part('all','ทุกสัปดาห์')+'</div>'
+        + '<div class="partsSplit">'+part('odd','สัปดาห์คี่ (ครั้งที่ 1,3,5 ของเดือน)')+part('even','สัปดาห์คู่ (ครั้งที่ 2,4 ของเดือน)')+'</div>'
         + (group==='RN' ? ('<div class="row" style="margin-top:10px;gap:6px;border-top:1px solid #eee;padding-top:8px;">'
             + '<label style="font-size:12.5px;color:var(--muted);">ต้องมีคนขึ้น CP อย่างน้อย</label>'
             + '<input type="number" class="cpRequired" min="0" step="1" style="width:60px;" value="'+cpRequired+'">'
             + '<span style="font-size:12.5px;color:var(--muted);">คน (0 = ไม่บังคับ ปล่อยตามคำขอเอง)</span></div>') : '');
-      const rowsWrap = block.querySelector('.slotRows');
-      if(perPerson.length){ perPerson.forEach(s=> rowsWrap.appendChild(buildSlotRow(s.start, s.end))); }
-      block.addEventListener('input', ()=>updateBlockCount(block));
+      const fill = (parity, rows) => {
+        const wrap = block.querySelector('.parityPart[data-parity="'+parity+'"] .slotRows');
+        rows.forEach(s=> wrap.appendChild(buildSlotRow(s.start, s.end)));
+      };
+      // ถ้าเปิดแยกคี่/คู่ แต่ฝั่งใดฝั่งหนึ่งว่าง ให้เริ่มจากค่า "ทุกสัปดาห์" เดิมเป็นต้นแบบ
+      fill('all', allRows);
+      fill('odd', split && !oddRows.length ? allRows : oddRows);
+      fill('even', split && !evenRows.length ? allRows : evenRows);
+      const applySplit = ()=>{
+        const on = block.querySelector('.splitParity').checked;
+        block.querySelector('.partsAll').style.display = on ? 'none' : '';
+        block.querySelector('.partsSplit').style.display = on ? '' : 'none';
+      };
+      block.querySelector('.splitParity').addEventListener('change', function(){
+        if(this.checked){
+          // เปิดแยก: ถ้าคี่/คู่ยังว่าง ให้คัดลอกจาก "ทุกสัปดาห์" มาเป็นต้นแบบ
+          ['odd','even'].forEach(par=>{
+            const wrap = block.querySelector('.parityPart[data-parity="'+par+'"] .slotRows');
+            if(!wrap.children.length){
+              block.querySelectorAll('.parityPart[data-parity="all"] .slotRows .row').forEach(r=>{
+                wrap.appendChild(buildSlotRow(r.querySelector('.slotStart').value, r.querySelector('.slotEnd').value));
+              });
+            }
+          });
+        }
+        applySplit(); block.querySelectorAll('.parityPart').forEach(updateBlockCount);
+      });
+      applySplit();
+      block.addEventListener('input', e=>{ const pt = e.target.closest('.parityPart'); if(pt) updateBlockCount(pt); });
+      block.querySelectorAll('.parityPart').forEach(updateBlockCount);
       container.appendChild(block);
-    });
+    }
   }
   function buildSlotRow(start, end){
     const row = document.createElement('div');
@@ -890,26 +916,26 @@
       + '<input type="text" class="slotEnd" placeholder="เช่น 17.00" style="width:90px;" value="'+escHtml(end||'')+'">'
       + '<button type="button" class="action secondary slotDelBtn" style="padding:4px 9px;font-size:11.5px;">ลบ</button>';
     row.querySelector('.slotDelBtn').addEventListener('click', function(){
-      const block = row.closest('.card');
+      const pt = row.closest('.parityPart');
       row.remove();
-      if(block) updateBlockCount(block);
+      if(pt) updateBlockCount(pt);
     });
     return row;
   }
-  function updateBlockCount(block){
+  function updateBlockCount(part){
     let total = 0;
-    block.querySelectorAll('.slotRows .row').forEach(row=>{
+    part.querySelectorAll('.slotRows .row').forEach(row=>{
       const start = row.querySelector('.slotStart').value.trim();
       const end = row.querySelector('.slotEnd').value.trim();
       if(start && end) total += 1;
     });
-    const badge = block.querySelector('[data-count]');
+    const badge = part.querySelector('[data-count]');
     if(badge) badge.textContent = 'รวม '+total+' คน';
   }
   function addSlotRow(btn){
-    const block = btn.closest('.card');
-    block.querySelector('.slotRows').appendChild(buildSlotRow('',''));
-    updateBlockCount(block);
+    const part = btn.closest('.parityPart');
+    part.querySelector('.slotRows').appendChild(buildSlotRow('',''));
+    updateBlockCount(part);
   }
   async function savePattern(){
     const month = document.getElementById('patMonth').value;
@@ -917,22 +943,25 @@
     if(!month){ showToast('กรุณาเลือกเดือน'); return; }
     const weekdaySlots = [];
     const weekdayRequired = [];
-    document.querySelectorAll('#patternBlocks .card').forEach(block=>{
-      const wd = Number(block.dataset.wd), parity = block.dataset.parity;
-      const slots = [];
-      block.querySelectorAll('.slotRows .row').forEach(row=>{
-        const start = row.querySelector('.slotStart').value.trim();
-        const end = row.querySelector('.slotEnd').value.trim();
-        if(start && end) slots.push({start:start, end:end, count:1});
+    document.querySelectorAll('#patternBlocks > .card').forEach(block=>{
+      const wd = Number(block.dataset.wd);
+      const split = block.querySelector('.splitParity').checked;
+      (split ? ['odd','even'] : ['all']).forEach(parity=>{
+        const slots = [];
+        block.querySelectorAll('.parityPart[data-parity="'+parity+'"] .slotRows .row').forEach(row=>{
+          const start = row.querySelector('.slotStart').value.trim();
+          const end = row.querySelector('.slotEnd').value.trim();
+          if(start && end) slots.push({start:start, end:end, count:1});
+        });
+        weekdaySlots.push({weekday:wd, weekParity:parity, slots:slots});
       });
-      weekdaySlots.push({weekday:wd, weekParity:parity, slots:slots});
       const cpInput = block.querySelector('.cpRequired');
       if(cpInput){ weekdayRequired.push({weekday:wd, weekParity:'all', required: Math.max(0, Number(cpInput.value)||0)}); }
     });
     try{
       const res = await gsCall('Shift_savePatternSettings', [month, group, weekdaySlots]);
       if(group === 'RN'){ await gsCall('Shift_savePatternCPSettings', [month, group, weekdayRequired]); }
-            showDone(res.ok ? 'บันทึก Pattern อัตรากำลังของเดือนนี้เรียบร้อยแล้ว' : (res.message||'บันทึกไม่สำเร็จ'), res.ok);
+      showDone(res.ok ? 'บันทึก Pattern อัตรากำลังของเดือนนี้เรียบร้อยแล้ว' : (res.message||'บันทึกไม่สำเร็จ'), res.ok);
     } catch(err){ onErr(err); }
   }
   async function copyPatternPrev(){
@@ -1656,4 +1685,4 @@
 </script>
 
 </body>
-</html>
+</html>
